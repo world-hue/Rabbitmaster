@@ -72,6 +72,12 @@ canvas {
     border-radius: 50%;
     left: 35px;
     top: 35px;
+    transform: translate3d(0, 0, 0);
+    transition: transform 40ms linear;
+}
+
+#stick.active {
+    transition: none;
 }
 
 #buttons {
@@ -93,6 +99,14 @@ canvas {
     font-size: 15px;
     font-weight: bold;
     touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.action:active,
+.action.pressed {
+    transform: scale(.92);
+    background: rgba(255,86,174,.95);
 }
 
 #help {
@@ -675,6 +689,9 @@ for (let i = 0; i < 35; i++) {
 const keys = {};
 
 window.addEventListener("keydown", e => {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+        e.preventDefault();
+    }
     keys[e.code] = true;
 });
 
@@ -682,21 +699,34 @@ window.addEventListener("keyup", e => {
     keys[e.code] = false;
 });
 
+window.addEventListener("blur", () => {
+    for (const key in keys) {
+        keys[key] = false;
+    }
+
+    sprinting = false;
+    sprintButton?.classList.remove("pressed");
+    resetJoystick();
+});
+
 let joystickX = 0;
 let joystickY = 0;
-let jumping = false;
 let sprinting = false;
+let joystickActive = false;
 
 const joystick = document.getElementById("joystick");
 const stick = document.getElementById("stick");
 
 joystick.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    joystickActive = true;
+    stick.classList.add("active");
     joystick.setPointerCapture(e.pointerId);
     moveJoystick(e);
 });
 
 joystick.addEventListener("pointermove", e => {
-    if (e.buttons) moveJoystick(e);
+    if (joystickActive) moveJoystick(e);
 });
 
 joystick.addEventListener("pointerup", resetJoystick);
@@ -726,6 +756,8 @@ function moveJoystick(e) {
 
 function resetJoystick() {
 
+    joystickActive = false;
+    stick.classList.remove("active");
     joystickX = 0;
     joystickY = 0;
 
@@ -733,20 +765,46 @@ function resetJoystick() {
     stick.style.top = "35px";
 }
 
-document.getElementById("jump").addEventListener("pointerdown", () => {
-    if (onGround) velocityY = 9;
+const jumpButton = document.getElementById("jump");
+const sprintButton = document.getElementById("sprint");
+
+function jump() {
+    if (onGround) {
+        velocityY = 9;
+        onGround = false;
+    }
+}
+
+jumpButton.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    jumpButton.setPointerCapture(e.pointerId);
+    jumpButton.classList.add("pressed");
+    jump();
 });
 
-document.getElementById("sprint").addEventListener("pointerdown", () => {
+jumpButton.addEventListener("pointerup", () => {
+    jumpButton.classList.remove("pressed");
+});
+
+jumpButton.addEventListener("pointercancel", () => {
+    jumpButton.classList.remove("pressed");
+});
+
+sprintButton.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    sprintButton.setPointerCapture(e.pointerId);
     sprinting = true;
+    sprintButton.classList.add("pressed");
 });
 
-document.getElementById("sprint").addEventListener("pointerup", () => {
+sprintButton.addEventListener("pointerup", () => {
     sprinting = false;
+    sprintButton.classList.remove("pressed");
 });
 
-document.getElementById("sprint").addEventListener("pointercancel", () => {
+sprintButton.addEventListener("pointercancel", () => {
     sprinting = false;
+    sprintButton.classList.remove("pressed");
 });
 
 
@@ -763,9 +821,11 @@ let lastX = 0;
 let lastY = 0;
 
 renderer.domElement.addEventListener("pointerdown", e => {
+    e.preventDefault();
     dragging = true;
     lastX = e.clientX;
     lastY = e.clientY;
+    renderer.domElement.setPointerCapture(e.pointerId);
 });
 
 window.addEventListener("pointerup", () => {
@@ -877,7 +937,7 @@ function animate() {
     }
 
     if (keys["Space"] && onGround) {
-        velocityY = 9;
+        jump();
     }
 
     // Laufanimation
